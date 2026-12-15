@@ -1,0 +1,7 @@
+# Cloudflare Workers 静态资源部署配置
+# 这个项目没有构建步骤：仓库根目录就是站点根目录，wrangler 直接把静态文件发布出去。
+name = "christmastree"
+compatibility_date = "2026-12-15"
+
+[assets]
+directory = "."
