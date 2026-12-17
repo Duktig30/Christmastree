@@ -109,25 +109,6 @@
     user-select: none;
   }
 
-  .controls {
-    position: absolute;
-    left: 50%;
-    bottom: 6.5vh;
-    transform: translateX(-50%);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-  }
-
-  .hint {
-    font-family: 'Times New Roman', 'Noto Serif SC', serif;
-    font-size: 12px;
-    letter-spacing: 0.16em;
-    color: rgba(252, 238, 167, 0.45);
-    user-select: none;
-  }
-
   /* ==================== 隐藏的摄像头推理节点 ==================== */
   #cv-stage {
     position: fixed;
@@ -151,7 +132,6 @@
 
   @media (max-width: 720px) {
     .title { font-size: 34px; letter-spacing: 0.08em; }
-    .hint { font-size: 11px; }
   }
 </style>
 </head>
@@ -166,10 +146,6 @@
 <!-- ============================ UI ============================ -->
 <div id="ui">
   <h1 class="title">Merry Christmas</h1>
-
-  <div class="controls">
-    <p class="hint">Press 'H' to Hide Controls</p>
-  </div>
 </div>
 
 <!-- ==================== 隐藏摄像头（CV 推理节点） ==================== -->
@@ -1036,7 +1012,7 @@ class ChristmasTree {
      ===================================================================== */
 
   bindUI() {
-    // 隐藏 / 显示控件：H 键；1 / 2 / 3 / 空格 为无摄像头时的备用模式切换
+    // 隐藏 / 显示标题：H 键；1 / 2 / 3 / 空格 为无摄像头时的备用模式切换
     window.addEventListener('keydown', (ev) => {
       const key = ev.key.toLowerCase();
 
