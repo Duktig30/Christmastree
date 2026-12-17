@@ -120,48 +120,6 @@
     gap: 16px;
   }
 
-  .upload-wrapper {
-    pointer-events: auto;
-  }
-
-  /* 磨砂玻璃效果 */
-  .glass-btn {
-    background: rgba(255, 255, 255, 0.05);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-    border: 1px solid var(--gold);
-    transition: all 0.3s ease;
-    cursor: pointer;
-    user-select: none;
-  }
-
-  .upload-btn {
-    display: inline-block;
-    padding: 14px 38px;
-    font-family: 'Cinzel', 'Times New Roman', serif;
-    font-size: 14px;
-    letter-spacing: 0.3em;
-    text-indent: 0.3em;
-    color: var(--cream);
-    border-radius: 999px;
-    box-shadow:
-      0 0 28px rgba(212, 175, 55, 0.16),
-      inset 0 0 22px rgba(212, 175, 55, 0.08);
-  }
-  .upload-btn:hover {
-    background: rgba(212, 175, 55, 0.18);
-    border-color: rgba(252, 238, 167, 0.95);
-    color: #ffffff;
-    box-shadow:
-      0 0 42px rgba(212, 175, 55, 0.35),
-      inset 0 0 26px rgba(212, 175, 55, 0.16);
-  }
-  .upload-btn:active {
-    transform: scale(0.98);
-  }
-
-  #photoInput { display: none; }
-
   .hint {
     font-family: 'Times New Roman', 'Noto Serif SC', serif;
     font-size: 12px;
@@ -193,7 +151,6 @@
 
   @media (max-width: 720px) {
     .title { font-size: 34px; letter-spacing: 0.08em; }
-    .upload-btn { padding: 12px 26px; font-size: 12px; letter-spacing: 0.22em; }
     .hint { font-size: 11px; }
   }
 </style>
@@ -211,10 +168,6 @@
   <h1 class="title">Merry Christmas</h1>
 
   <div class="controls">
-    <div class="upload-wrapper">
-      <label class="upload-btn glass-btn" for="photoInput">ADD MEMORIES</label>
-      <input id="photoInput" type="file" accept="image/*" multiple />
-    </div>
     <p class="hint">Press 'H' to Hide Controls</p>
   </div>
 </div>
@@ -262,6 +215,8 @@ const TREE = {
 };
 
 const MAIN_COUNT = 1500;        // 主体粒子
+const MAX_PHOTOS = 50;          // 相框总数：全部来自 photos/，一张照片一个框
+const PHOTO_TURNS = 10;         // 相框专用的粗螺旋圈数（粒子是 25 圈；粗螺旋避免 1.64×2.15 的相框互相遮挡）
 const DUST_COUNT = 2500;        // 浮尘粒子
 
 const YAW_RANGE = Math.PI * 1.1;    // 手掌 X → rotation.y 的映射幅度
@@ -402,8 +357,6 @@ class ChristmasTree {
     /* 粒子 */
     this.particles = [];
     this.photos = [];
-    this.photoSlot = 0;
-    this.defaultPhotoTexture = null;
 
     /* 浮尘 */
     this.dust = null;
@@ -444,7 +397,6 @@ class ChristmasTree {
       await document.fonts.ready;
     } catch (err) { /* 字体加载失败则回退衬线体 */ }
 
-    this.defaultPhotoTexture = this.createDefaultPhotoTexture();
     this.buildTreeParticles();
     this.buildDust();
     this.bindUI();
@@ -658,115 +610,8 @@ class ChristmasTree {
   }
 
   /* =====================================================================
-     2.4 照片：默认 Canvas 纹理 / 金色相框 / 上传接入
+     2.4 照片：金色相框（照片全部来自仓库 photos/，一张照片一个框）
      ===================================================================== */
-
-  drawStar(ctx, cx, cy, outer, inner, color) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.shadowColor = 'rgba(212, 175, 55, 0.9)';
-    ctx.shadowBlur = 20;
-    ctx.fillStyle = color;
-    for (let i = 0; i < 10; i++) {
-      const r = i % 2 === 0 ? outer : inner;
-      const a = -Math.PI / 2 + (i * Math.PI) / 5;
-      const x = cx + Math.cos(a) * r;
-      const y = cy + Math.sin(a) * r;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
-  /* 默认照片：写有 "JOYEUX NOEL" 的 Canvas 纹理 */
-  createDefaultPhotoTexture() {
-    const W = 480;
-    const H = 656;
-    const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext('2d');
-
-    // 深绿径向背景
-    const bg = ctx.createRadialGradient(W / 2, H * 0.36, 20, W / 2, H * 0.5, H * 0.78);
-    bg.addColorStop(0, '#1b6b3c');
-    bg.addColorStop(0.5, '#0b3320');
-    bg.addColorStop(1, '#030d07');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
-    // 金屑 / 雪点
-    for (let i = 0; i < 170; i++) {
-      const x = Math.random() * W;
-      const y = Math.random() * H;
-      const r = Math.random() * 2.2 + 0.6;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fillStyle = Math.random() < 0.5
-        ? 'rgba(252, 238, 167, 0.78)'
-        : 'rgba(255, 255, 255, 0.55)';
-      ctx.fill();
-    }
-
-    // 金色内框
-    ctx.strokeStyle = 'rgba(212, 175, 55, 0.8)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(24, 24, W - 48, H - 48);
-    ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(36, 36, W - 72, H - 72);
-
-    // 顶部星星
-    this.drawStar(ctx, W / 2, H * 0.185, 26, 11, '#d4af37');
-
-    // 主标题
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.shadowColor = 'rgba(212, 175, 55, 0.95)';
-    ctx.shadowBlur = 28;
-    ctx.fillStyle = '#fceea7';
-    ctx.font = '600 84px Cinzel, "Times New Roman", serif';
-    ctx.fillText('JOYEUX', W / 2, H * 0.415);
-    ctx.fillText('NOEL', W / 2, H * 0.545);
-
-    // 分隔线
-    ctx.shadowBlur = 12;
-    ctx.strokeStyle = 'rgba(212, 175, 55, 0.85)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(W * 0.28, H * 0.645);
-    ctx.lineTo(W * 0.72, H * 0.645);
-    ctx.stroke();
-
-    // 三颗小星
-    ctx.fillStyle = 'rgba(252, 238, 167, 0.85)';
-    ctx.font = '400 26px Cinzel, "Times New Roman", serif';
-    ctx.shadowBlur = 10;
-    ctx.fillText('★   ★   ★', W / 2, H * 0.705);
-
-    // 底部迷你圣诞树
-    ctx.shadowBlur = 8;
-    ctx.strokeStyle = 'rgba(32, 248, 86, 0.75)';
-    ctx.lineWidth = 2;
-    for (let k = 0; k < 3; k++) {
-      const yTop = H * 0.755 + k * 22;
-      const w = 16 + k * 12;
-      const h = 32;
-      ctx.beginPath();
-      ctx.moveTo(W / 2, yTop);
-      ctx.lineTo(W / 2 - w, yTop + h);
-      ctx.lineTo(W / 2 + w, yTop + h);
-      ctx.closePath();
-      ctx.stroke();
-    }
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = this.maxAniso;
-    return tex;
-  }
 
   /* 金色相框：BoxGeometry 背板 + 四条金色边框 + 照片平面 */
   createPhotoFrame(texture) {
@@ -810,12 +655,12 @@ class ChristmasTree {
      ===================================================================== */
 
   buildTreeParticles() {
+    // 相框不在这里生成：全部由 photos/ 提供（上限 MAX_PHOTOS），见 addPhotoToScene
     const plan = [];
-    for (let i = 0; i < 8; i++) plan.push('PHOTO');
     for (let i = 0; i < 90; i++) plan.push('CANE');
-    for (let i = 0; i < 802; i++) plan.push('BOX');
+    for (let i = 0; i < 810; i++) plan.push('BOX');
     for (let i = 0; i < 600; i++) plan.push('SPHERE');
-    shuffle(plan);
+    shuffle(plan); // 1500 = MAIN_COUNT
 
     const total = plan.length; // 1500
     const maxRadius = TREE.maxRadius;
@@ -865,7 +710,6 @@ class ChristmasTree {
       let mesh = null;
       let baseScale = 1;
       const baseQuat = new THREE.Quaternion();
-      let finalTreePos = treePos;
 
       if (kind === 'BOX') {
         const roll = Math.random();
@@ -883,28 +727,17 @@ class ChristmasTree {
         );
         baseScale = rand(0.75, 1.45);
         baseQuat.setFromEuler(new THREE.Euler(rand(0, Math.PI * 2), rand(0, Math.PI * 2), rand(0, Math.PI * 2)));
-      } else if (kind === 'CANE') {
+      } else { // CANE
         mesh = new THREE.Mesh(this.geos.cane, this.mats.cane);
         baseScale = rand(0.6, 0.9);
         baseQuat.setFromEuler(new THREE.Euler(rand(-0.25, 0.25), rand(0, Math.PI * 2), rand(-0.3, 0.3)));
-      } else {
-        // 照片挂在圆锥外表面，法线朝外
-        const rPhoto = radius + 0.55;
-        finalTreePos = new THREE.Vector3(
-          Math.cos(angle) * rPhoto,
-          y,
-          Math.sin(angle) * rPhoto
-        );
-        mesh = this.createPhotoFrame(this.defaultPhotoTexture);
-        baseScale = 1;
-        baseQuat.setFromEuler(new THREE.Euler(0, Math.PI / 2 - angle, 0));
       }
 
       this.mainGroup.add(mesh);
 
       const p = new Particle(mesh, {
         type: kind,
-        treePos: finalTreePos,
+        treePos,
         scatterPos,
         focusBg,
         velocity,
@@ -913,7 +746,6 @@ class ChristmasTree {
       });
 
       this.particles.push(p);
-      if (kind === 'PHOTO') this.photos.push(p);
     }
   }
 
@@ -1104,20 +936,21 @@ class ChristmasTree {
   }
 
   /* =====================================================================
-     2.7 照片上传接入
+     2.7 照片接入：把第 index 张（共 total 张）放到螺旋线上均匀的位置
      ===================================================================== */
 
-  addPhotoToScene(texture) {
+  addPhotoToScene(texture, index = 0, total = MAX_PHOTOS) {
     texture.anisotropy = this.maxAniso;
     texture.needsUpdate = true;
 
     const frame = this.createPhotoFrame(texture);
     this.mainGroup.add(frame);
 
-    const slot = this.photoSlot++;
-    // 树模式槽位：黄金角分布，避免照片互相挤压
-    const t = 0.16 + ((slot * 0.13) % 0.72);
-    const angle = slot * 2.399963229728653;
+    // 树模式槽位：t ∈ [0.07, 0.84] 内均分（避开尖端与最底部），沿相框专用粗螺旋分布
+    // 50 张时任意两框中心距 ≥ 2.26（相框宽 1.64、高 2.15），互不遮挡
+    const span = total > 1 ? (index + 0.5) / total : 0.5;
+    const t = 0.07 + span * 0.77;
+    const angle = t * PHOTO_TURNS * 2 * Math.PI;
     const radius = TREE.maxRadius * (1 - t) + 0.55;
     const treePos = new THREE.Vector3(
       Math.cos(angle) * radius,
@@ -1170,23 +1003,29 @@ class ChristmasTree {
     try {
       const res = await fetch(GALLERY_MANIFEST, { cache: 'no-store' });
       if (!res.ok) return;                      // 没有 manifest（如 file:// 打开）→ 静默跳过
-      const list = await res.json();
-      if (!Array.isArray(list) || list.length === 0) return;
+      const raw = await res.json();
+      if (!Array.isArray(raw) || raw.length === 0) return;
+
+      // 相框总数上限 MAX_PHOTOS，多出的照片忽略
+      const list = raw.slice(0, MAX_PHOTOS);
+      if (raw.length > MAX_PHOTOS) {
+        console.warn(`[gallery] 清单有 ${raw.length} 张，只取前 ${MAX_PHOTOS} 张（相框上限）`);
+      }
 
       const loader = new THREE.TextureLoader();
-      for (const name of list) {
+      list.forEach((name, index) => {
         const url = `photos/${encodeURIComponent(name)}`;
         loader.load(
           url,
           (t) => {
             t.colorSpace = THREE.SRGBColorSpace;
-            this.addPhotoToScene(t);
+            this.addPhotoToScene(t, index, list.length);
           },
           undefined,
           () => console.warn('[gallery] 照片缺失或加载失败:', url)
         );
-      }
-      console.log(`[gallery] 已登记 ${list.length} 张仓库照片`);
+      });
+      console.log(`[gallery] 已登记 ${list.length} / ${MAX_PHOTOS} 张仓库照片`);
     } catch (err) {
       // 本地 file:// 打开时 fetch 会失败：属正常情况，不影响场景
     }
@@ -1215,26 +1054,6 @@ class ChristmasTree {
         const next = order[(order.indexOf(STATE.mode) + 1) % order.length];
         this.requestMode(next);
       }
-    });
-
-    // 图片上传
-    const input = document.getElementById('photoInput');
-    input.addEventListener('change', (e) => {
-      const files = e.target.files;
-      if (!files || files.length === 0) return;
-
-      for (const f of files) {
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          new THREE.TextureLoader().load(ev.target.result, (t) => {
-            t.colorSpace = THREE.SRGBColorSpace; // 关键：指定色彩空间
-            this.addPhotoToScene(t);
-          });
-        };
-        reader.readAsDataURL(f);
-      }
-
-      input.value = '';
     });
 
     // 窗口缩放
